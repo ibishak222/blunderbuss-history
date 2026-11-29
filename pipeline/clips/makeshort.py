@@ -36,6 +36,10 @@ def overlay(title, part_label, out_png, anton, montserrat, icon_path):
         lines = _wrap(d, title.upper(), f, W - 120)
         if len(lines) <= 3:
             break
+    mw = W - 120
+    while mw > 300 and len(_wrap(d, title.upper(), f, mw - 10)) == len(lines):
+        mw -= 10
+    lines = _wrap(d, title.upper(), f, mw)
     lh = int(size * 1.12)
     block = lh * len(lines)
     y = FG_Y - 60 - block
@@ -76,14 +80,14 @@ def cut(ffmpeg, src, start, end, ov, out, crf=21):
         f"[0:v]split=2[a][b];"
         f"[a]scale=-2:480,crop=270:480:(iw-270)/2:0,boxblur=12:2,scale={W}:{H},eq=brightness=-0.12:saturation=0.9[bg];"
         f"[b]crop={CROP_W}:1080:(iw-{CROP_W})/2:0,scale={FG_W}:{FG_H}[fg];"
-        f"[bg][fg]overlay=0:{FG_Y}[v1];[v1][1:v]overlay=0:0,"
+        f"[bg][fg]overlay=0:{FG_Y}[v1];[v1][1:v]overlay=0:0:eof_action=repeat,"
         f"fade=t=in:st=0:d=0.25,fade=t=out:st={dur-0.35:.2f}:d=0.35,format=yuv420p[v]"
     )
     af = f"afade=t=in:st=0:d=0.2,afade=t=out:st={dur-0.4:.2f}:d=0.4,loudnorm=I=-14:TP=-1.5:LRA=11"
-    cmd = [ffmpeg, "-v", "error", "-y", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", src,
-           "-loop", "1", "-i", ov, "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
+    cmd = [ffmpeg, "-v", "error", "-y", "-threads", "1", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", src,
+           "-i", ov, "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
            "-af", af, "-r", "30", "-filter_threads", "1", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
-           "-x264-params", "rc-lookahead=10:threads=2",
+           "-x264-params", "rc-lookahead=8:threads=1:sync-lookahead=0",
            "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart",
            "-shortest", out]
     subprocess.run(cmd, check=True)
